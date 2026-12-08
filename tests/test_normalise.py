@@ -317,6 +317,39 @@ def test_seniority_takes_the_most_senior_token_not_the_first():
     assert seniority("Senior Director") > seniority("Senior Engineer")
 
 
+def test_a_vice_president_is_not_a_president():
+    """Regression: a plain max over tokens promoted every VP to the C-suite,
+    and then scoring said a VP and a President hold the same job."""
+    assert seniority("Vice President, Global Sales") == seniority("VP of Sales")
+    assert seniority("Vice President") < seniority("President")
+
+
+@pytest.mark.parametrize("junior,senior", [
+    ("Assistant Manager", "Manager"),
+    ("Associate Director", "Director"),
+    ("Deputy Director", "Director"),
+    ("Assistant Vice President", "Vice President"),
+])
+def test_a_modifier_lowers_the_rank_it_qualifies(junior, senior):
+    assert seniority(junior) < seniority(senior)
+
+
+@pytest.mark.parametrize("higher,lower", [
+    ("Managing Director", "Director"),
+    ("Senior Vice President", "Vice President"),
+    ("Executive Vice President", "Senior Vice President"),
+    ("Senior Director", "Director"),
+])
+def test_a_modifier_raises_the_rank_it_qualifies(higher, lower):
+    assert seniority(higher) > seniority(lower)
+
+
+def test_a_phrase_consumes_its_words_so_they_are_not_scored_again():
+    """'Chief of Staff' is senior, but it is not a chief officer."""
+    assert seniority("Chief of Staff") == 70
+    assert seniority("Chief of Staff") < seniority("Chief Executive Officer")
+
+
 def test_an_unrecognised_title_ranks_zero():
     assert seniority("Chocolatier") == 0
 

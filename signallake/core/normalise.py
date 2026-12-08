@@ -499,13 +499,67 @@ def normalise_title(raw: str | None) -> str:
     return " ".join(t for t in _WHITESPACE.split(text) if t)
 
 
-def seniority(raw: str | None) -> int:
-    """Rank a title 0-100 by its most senior recognised token.
+# Multi-word titles whose rank is NOT the maximum of their parts. A Vice
+# President is not a President; an Assistant Manager is not a Manager. These
+# are matched before single tokens and consume the words they cover, so the
+# component words cannot be scored again on their own.
+SENIORITY_PHRASES: dict[tuple[str, ...], int] = {
+    ("CHIEF", "EXECUTIVE", "OFFICER"): 100,
+    ("CHIEF", "OF", "STAFF"): 70,
+    ("EXECUTIVE", "VICE", "PRESIDENT"): 85,
+    ("SENIOR", "VICE", "PRESIDENT"): 82,
+    ("ASSISTANT", "VICE", "PRESIDENT"): 60,
+    ("VICE", "PRESIDENT"): 80,
+    ("MANAGING", "DIRECTOR"): 85,
+    ("EXECUTIVE", "DIRECTOR"): 78,
+    ("SENIOR", "DIRECTOR"): 74,
+    ("ASSOCIATE", "DIRECTOR"): 60,
+    ("ASSISTANT", "DIRECTOR"): 60,
+    ("DEPUTY", "DIRECTOR"): 65,
+    ("GENERAL", "MANAGER"): 60,
+    ("SENIOR", "MANAGER"): 52,
+    ("ASSISTANT", "MANAGER"): 35,
+    ("DEPUTY", "MANAGER"): 38,
+    ("SENIOR", "PARTNER"): 95,
+    ("MANAGING", "PARTNER"): 95,
+    ("CO", "FOUNDER"): 100,
+}
 
-    Taking the maximum rather than the first match is what makes
-    ``Senior Director`` outrank ``Senior Engineer``: both open with the same
-    word, and the signal is in the later token.
+_LONGEST_PHRASE = max(len(p) for p in SENIORITY_PHRASES)
+
+
+def seniority(raw: str | None) -> int:
+    """Rank a title 0-100 by its most senior recognised token or phrase.
+
+    Phrases are matched first, longest first, and consume their words. That is
+    what stops ``Vice President`` being scored as ``President``: taking a
+    plain maximum over tokens promotes every VP to the C-suite, and then
+    scoring says a VP and a President hold the same job.
+
+    Among what is left, the maximum is taken rather than the first match, so
+    ``Senior Director`` outranks ``Senior Engineer`` — both open with the same
+    word and the signal is in the later token.
     """
     tokens = normalise_title(raw).split()
-    ranks = [SENIORITY_RANKS[t] for t in tokens if t in SENIORITY_RANKS]
+    if not tokens:
+        return 0
+
+    ranks: list[int] = []
+    index = 0
+    while index < len(tokens):
+        matched = False
+        for length in range(min(_LONGEST_PHRASE, len(tokens) - index), 1, -1):
+            phrase = tuple(tokens[index: index + length])
+            if phrase in SENIORITY_PHRASES:
+                ranks.append(SENIORITY_PHRASES[phrase])
+                index += length
+                matched = True
+                break
+        if matched:
+            continue
+        token = tokens[index]
+        if token in SENIORITY_RANKS:
+            ranks.append(SENIORITY_RANKS[token])
+        index += 1
+
     return max(ranks) if ranks else 0
