@@ -15,6 +15,7 @@ from signallake.core.contracts import (
     BRONZE_CONTRACT,
     CONTRACTS,
     GOLD_CONTRACT,
+    GOLD_FIELD_CONTRACT,
     SILVER_CONTRACT,
     AnyOfRequired,
     Contract,
@@ -34,19 +35,33 @@ NOW = datetime(2026, 12, 8, tzinfo=timezone.utc)
 
 
 def silver_row(**overrides) -> dict:
+    """A row shaped the way the silver layer actually emits them.
+
+    Including silver's own derived columns, not just the checked ones —
+    otherwise the drift assertions below pass against a fixture no layer
+    produces, and the drift report they exercise is not the one that runs.
+    """
     row = {
         "record_id": "r-1",
+        "ingest_id": "b-0001",
         "email": "priya@acme.com",
         "phone": "+14155550123",
         "family_name": "Raghunathan",
         "given_name": "Priyanka",
+        "middle_name": "",
         "company_domain": "acme.com",
         "title": "CFO",
         "company": "Acme",
         "source": "crm",
+        "batch_id": "2026-12-01-001",
         "ingested_at": "2026-12-01",
         "observed_at": "2026-11-28",
-        "middle_name": "",
+        "raw_full_name": "Priyanka Raghunathan",
+        "raw_email": "Priya@Acme.com",
+        "raw_phone": "+1 415 555 0123",
+        "raw_company": "Acme Corp.",
+        "is_role_account": False,
+        "email_carries_employer": True,
     }
     row.update(overrides)
     return row
@@ -464,8 +479,41 @@ class TestReplay:
 
 
 class TestShippedContracts:
-    def test_every_layer_has_a_contract(self) -> None:
-        assert set(CONTRACTS) == {"bronze", "silver", "gold"}
+    def test_every_layer_boundary_has_a_contract(self) -> None:
+        # Gold has two: the entity table and the per-field provenance table
+        # are different shapes, and gating one against the other's schema
+        # makes the drift report name every column of both.
+        assert set(CONTRACTS) == {"bronze", "silver", "gold", "gold_fields"}
+
+    def test_the_provenance_table_requires_a_source(self) -> None:
+        # It is the table that answers "why do you think she is CFO?", so a
+        # row without a source is the one row it cannot afford to publish.
+        result = gate(
+            [{"entity_id": "e-1", "field_name": "title",
+              "valid_from": "2026-03-01", "recorded_from": "2026-04-02",
+              "confidence": 0.8, "merit": 0.9}],
+            GOLD_FIELD_CONTRACT, now=NOW,
+        )
+        assert not result.passed
+        assert "required" in result.quarantined[0].rules_broken
+
+    def test_the_provenance_table_accepts_a_complete_row(self) -> None:
+        result = gate(
+            [{"entity_id": "e-1", "field_name": "title", "value": "CFO",
+              "source": "newsroom:s-1", "valid_from": "2026-03-01",
+              "recorded_from": "2026-04-02", "confidence": 0.8, "merit": 0.9}],
+            GOLD_FIELD_CONTRACT, now=NOW,
+        )
+        assert result.passed
+
+    def test_a_merit_outside_zero_to_one_is_rejected(self) -> None:
+        result = gate(
+            [{"entity_id": "e-1", "field_name": "title", "source": "x",
+              "valid_from": "2026-03-01", "recorded_from": "2026-04-02",
+              "confidence": 0.8, "merit": 1.9}],
+            GOLD_FIELD_CONTRACT, now=NOW,
+        )
+        assert not result.passed
 
     def test_limits_tighten_as_rows_move_towards_the_customer(self) -> None:
         # Bronze near-zero because only a broken connector fails it; silver

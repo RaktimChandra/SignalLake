@@ -417,6 +417,10 @@ class ErasureReport:
     entities_after: int = 0
     tombstone: Tombstone | None = None
     certificate: Certificate | None = None
+    bronze_rows_removed: int = 0
+    """Raw captured rows removed. Append-only is a design principle; Article
+       17 outranks it, and an erasure that leaves the raw rows in place is
+       undone by the next rebuild."""
 
     @property
     def records_removed(self) -> int:
@@ -438,6 +442,7 @@ class ErasureReport:
             f"{self.subject_digest[:12]}…"
             + (f" (ref {self.request_reference})" if self.request_reference else ""),
             f"  {self.records_removed} source record(s) removed",
+            f"  {self.bronze_rows_removed} raw captured row(s) removed",
             f"  {len(self.fields_rewritten)} golden field(s) needed re-deciding",
             f"  {self.history_rows_removed} bitemporal row(s) removed",
         ]
@@ -574,6 +579,7 @@ def erase(
     thresholds: Thresholds | None = None,
     completed_at: datetime | None = None,
     history_keys: Callable[[str], Sequence[str]] | None = None,
+    source_label: Callable[[Mapping[str, Any]], str] | None = None,
     id_field: str = "record_id",
 ) -> tuple[ErasureReport, list[dict[str, Any]], ClusterResult]:
     """Carry out one request and return (report, surviving rows, new clusters).
@@ -606,8 +612,15 @@ def erase(
                 dict(row) for row in rows
                 if str(row.get(id_field, "")) not in excluded
             ]
+            # How a source is *labelled* in a golden record is the caller's
+            # convention — gold writes "crm:s-abc" so provenance can name the
+            # exact row, not just the feed. Matching on a bare "source"
+            # column here found nothing and silently reported zero affected
+            # fields, which is the worst possible failure for an erasure:
+            # it looks like a clean result. The caller supplies the labeller.
+            label = source_label or (lambda row: str(row.get("source", "")))
             removed_sources = {
-                str(row.get("source", ""))
+                label(row)
                 for row in rows
                 if str(row.get(id_field, "")) in excluded
             } - {""}
