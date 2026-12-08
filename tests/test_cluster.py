@@ -274,8 +274,7 @@ def test_a_cluster_at_the_size_cap_is_accepted():
     nodes = [f"r{i}" for i in range(5)]
     edges = [pair(nodes[i], nodes[i + 1], 20) for i in range(4)]
     result = cluster_pairs(nodes, edges,
-                           Thresholds(max_cluster_size=5, max_degree=100,
-                                      cohesion_floor=12.0))
+                           Thresholds(max_cluster_size=5, max_degree=100))
     assert result.oversized_rejected == []
     assert result.summary()["Largest entity"] == 5
 
