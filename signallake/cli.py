@@ -26,6 +26,7 @@ from signallake.core.erasure import ErasureRequest, Scope, SuppressionList
 from signallake.eval.run import demonstrate_erasure, evaluate
 from signallake.io.store import Tables, open_store
 from signallake.resolve.pipeline import Pipeline
+from signallake.serve.snapshot import DEFAULT_PATH as SNAPSHOT_DEFAULT
 
 SALT_ENV = "SIGNALLAKE_ERASURE_SALT"
 DEFAULT_SALT = "signallake-local-development-salt"
@@ -156,10 +157,16 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     return 0 if result.passed else 1
 
 
-def cmd_dashboard(args: argparse.Namespace) -> int:
-    from signallake.serve.dashboard import write
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    """Emit a resolved run as JSON for the console to embed.
 
-    target = write(args.output, api_base=args.api_base)
+    This replaced a command that generated a whole HTML page. The page is
+    now a Vite application under `frontend/`, which imports the file this
+    writes; `npm run build` turns the pair into a static site.
+    """
+    from signallake.serve.snapshot import write
+
+    target = write(args.output, indent=args.indent)
     print(f"wrote {target} ({target.stat().st_size:,} bytes)")
     return 0
 
@@ -253,13 +260,18 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--json", action="store_true")
     benchmark.set_defaults(func=cmd_benchmark)
 
-    dashboard = sub.add_parser("dashboard", help="build the dashboard page")
-    dashboard.add_argument("output", nargs="?", default="dashboard/index.html")
-    dashboard.add_argument(
-        "--api-base", default=os.environ.get("SIGNALLAKE_API_BASE"),
-        help="point the page at a running API; it still ships a snapshot",
+    snapshot = sub.add_parser(
+        "snapshot", help="emit a resolved run as JSON for the console"
     )
-    dashboard.set_defaults(func=cmd_dashboard)
+    snapshot.add_argument(
+        "output", nargs="?", default=str(SNAPSHOT_DEFAULT),
+        help="where to write it; the console imports this path",
+    )
+    snapshot.add_argument(
+        "--indent", type=int, default=None,
+        help="pretty-print with this indent; omit for the compact build artefact",
+    )
+    snapshot.set_defaults(func=cmd_snapshot)
 
     serve = sub.add_parser("serve", help="run the API")
     serve.add_argument("--host", default="127.0.0.1")

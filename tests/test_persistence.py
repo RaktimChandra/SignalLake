@@ -312,10 +312,20 @@ class TestCli:
         assert "Thresholds: MET" in printed
         assert "Erasure of the planted bridge record" in printed
 
-    def test_dashboard_writes_a_page(self, tmp_path, capsys) -> None:
-        target = tmp_path / "out" / "index.html"
-        assert main(["dashboard", str(target)]) == 0
-        assert target.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    def test_snapshot_writes_json_the_console_can_import(
+        self, tmp_path, capsys
+    ) -> None:
+        target = tmp_path / "out" / "snapshot.json"
+        assert main(["snapshot", str(target)]) == 0
+        parsed = json.loads(target.read_text(encoding="utf-8"))
+        # The console destructures these at module scope; a missing key is a
+        # white screen, not a caught error, so assert the shape here.
+        for key in (
+            "built_at", "benchmark", "coverage", "entities", "fields",
+            "pairs", "review", "refresh", "cases", "erasure", "run", "bands",
+        ):
+            assert key in parsed, key
+        assert parsed["entities"], "a snapshot with no entities renders nothing"
 
     def test_running_in_memory_warns_that_nothing_is_kept(
         self, tmp_path, capsys
