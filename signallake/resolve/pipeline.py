@@ -170,11 +170,36 @@ class Pipeline:
     # could not swap a contract without editing the layer — which contradicts
     # the whole reason contracts are declarative data: loadable from config,
     # diffable in review, and showable to the person who owns the source.
+    _loaded: bool = field(default=False, repr=False)
     bronze_contract: Contract = BRONZE_CONTRACT
     silver_contract: Contract = SILVER_CONTRACT
     gold_contract: Contract = GOLD_CONTRACT
     gold_field_contract: Contract = GOLD_FIELD_CONTRACT
     _clock_start: float = field(default_factory=time.monotonic, repr=False)
+
+    def load(self) -> "Pipeline":
+        """Restore the suppression list and certificate chain from the store.
+
+        Called before anything that depends on them. Without it, erasure
+        lasts exactly as long as the process that performed it: the
+        tombstone reaches the table, the next invocation builds an empty
+        suppression list, and the subject is re-ingested on the following
+        crawl. In-process tests never catch it, because the list they assert
+        against is the one still in memory — it took running the CLI twice.
+
+        Idempotent, and a no-op for a store with nothing in it, so the
+        in-memory path costs nothing.
+        """
+        if self._loaded:
+            return self
+        self._loaded = True
+        if self.suppression is not None and self.store.exists(Tables.TOMBSTONES):
+            self.suppression.load(self.store.read(Tables.TOMBSTONES))
+        if self.store.exists(Tables.ERASURE_CERTIFICATES):
+            self.certificates.load(
+                self.store.read(Tables.ERASURE_CERTIFICATES)
+            )
+        return self
 
     def run(
         self,
@@ -185,6 +210,7 @@ class Pipeline:
         now: datetime | None = None,
     ) -> RunReport:
         """Ingest a batch and carry it through to published entities."""
+        self.load()
         started = now or datetime.now(timezone.utc)
         clock = time.monotonic()
         report = RunReport(
@@ -279,6 +305,7 @@ class Pipeline:
         The reason this exists: changing a survivorship weight or a cluster
         threshold should not require re-crawling or re-conforming anything.
         """
+        self.load()
         instant = now or datetime.now(timezone.utc)
         rows = silver_layer.read_silver(self.store)
         records = silver_layer.records_from_silver(rows)
@@ -306,6 +333,7 @@ class Pipeline:
         evidence remains — and leaving it there is the difference between
         erasing someone and merely deleting their rows.
         """
+        self.load()
         instant = now or datetime.now(timezone.utc)
         if self.suppression is None:
             raise ValueError(
@@ -362,13 +390,15 @@ class Pipeline:
             report.bronze_rows_removed = self._purge_bronze()
             self.resolve_only(now=instant)
 
+        # Full records, not the display rows. A chain persisted from
+        # as_rows() cannot be verified on reload — the digests are
+        # abbreviated and the payload fields reformatted — and a tombstone
+        # persisted from as_row() holds a truncated digest that can never be
+        # matched against an incoming value.
         self.store.overwrite(
-            Tables.ERASURE_CERTIFICATES, self.certificates.as_rows()
+            Tables.ERASURE_CERTIFICATES, self.certificates.as_records()
         )
-        self.store.overwrite(
-            Tables.TOMBSTONES,
-            [t.as_row() for t in self.suppression.tombstones.values()],
-        )
+        self.store.overwrite(Tables.TOMBSTONES, self.suppression.as_records())
         return report
 
     def _screen_bronze(

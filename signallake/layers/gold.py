@@ -476,15 +476,29 @@ def publish(
         # partial gold table is worse than a stale one: downstream cannot
         # tell the difference, and "we published some of it" is not an
         # answer to a customer asking why a record vanished.
-        if result.passed and result.entities:
-            result.version = store.overwrite(Tables.GOLD, result.entities).version
-            store.overwrite(Tables.GOLD_FIELDS, result.fields)
-            if result.review:
-                store.overwrite(Tables.REVIEW, result.review)
-            if result.refresh:
-                store.overwrite(Tables.REFRESH, result.refresh)
+        if result.passed:
+            result.version = _replace(store, Tables.GOLD, result.entities)
+            _replace(store, Tables.GOLD_FIELDS, result.fields)
+            _replace(store, Tables.REVIEW, result.review)
+            _replace(store, Tables.REFRESH, result.refresh)
 
     return result
+
+
+def _replace(store: Store, table: str, rows: Sequence[Row]) -> int | None:
+    """Overwrite a derived table, emptying it when the result is empty.
+
+    Guarding the write with `if rows:` leaves a stale table behind when a
+    result legitimately becomes empty — erase every record held and the last
+    published entity stayed visible, as did a review queue that had been
+    cleared. A derived table has to track its source down to zero.
+
+    Creating an empty table is still skipped: there is no schema to infer,
+    and an absent table reads as "nothing published yet", which is true.
+    """
+    if not rows and not store.exists(table):
+        return None
+    return store.overwrite(table, list(rows)).version
 
 
 def read_gold(store: Store) -> list[dict[str, Any]]:

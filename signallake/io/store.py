@@ -236,12 +236,31 @@ class DeltaStore:
 
         return DeltaTable.is_deltatable(str(self._path(table)))
 
-    @staticmethod
-    def _to_arrow(rows: Sequence[Record]):
+    def _to_arrow(self, rows: Sequence[Record], table: str, mode: str):
         import pyarrow as pa
 
         if not rows:
-            raise StoreError("refusing to write an empty batch")
+            # Emptying a table that exists is a legitimate state — erasing
+            # the last record held must be possible, and MemoryStore has
+            # always allowed it. Writing zero rows under the table's own
+            # schema keeps the two implementations honest.
+            #
+            # Creating one is still refused: with no rows there is no schema
+            # to infer, Delta would commit a schema-less table, and every
+            # later append would then fail for a reason pointing at the
+            # wrong commit.
+            if mode == "overwrite" and self.exists(table):
+                from deltalake import DeltaTable
+
+                # delta-rs returns an arro3 schema; pa.schema imports it
+                # through the Arrow C data interface rather than by
+                # conversion, so no type mapping is written by hand here.
+                stored = DeltaTable(str(self._path(table))).schema().to_arrow()
+                return pa.Table.from_pylist([], schema=pa.schema(stored))
+            raise StoreError(
+                f"refusing to create {table!r} from an empty batch: there is "
+                f"no schema to infer"
+            )
         # Union of keys across the batch, so a row missing a field becomes a
         # null rather than shifting the schema between commits.
         columns: list[str] = []
@@ -259,7 +278,7 @@ class DeltaStore:
 
         write_deltalake(
             str(self._path(table)),
-            self._to_arrow(rows),
+            self._to_arrow(rows, table, mode),
             mode=mode,
             schema_mode="merge" if mode == "append" else "overwrite",
         )

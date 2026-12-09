@@ -62,7 +62,8 @@ from signallake.core.cluster import Cluster, ClusterResult, Thresholds, cluster_
 from signallake.core.normalise import normalise_email, normalise_phone
 from signallake.core.scoring import PairScore
 from signallake.core.survivorship import GoldenRecord
-from signallake.core.temporal import BitemporalLog
+from signallake.core.temporal import DAWN as DAWN_INSTANT
+from signallake.core.temporal import BitemporalLog, as_instant
 
 GENESIS = "0" * 64
 """Digest the first certificate chains from. A fixed, public value: the
@@ -167,11 +168,31 @@ class Tombstone:
     reason: str = "article_17_erasure"
 
     def as_row(self) -> dict[str, Any]:
+        """For display. The digest is truncated because nobody reading a
+           table needs all 64 characters."""
         return {
             "Digest": self.digest[:16] + "…",
             "Created": self.created_at.isoformat(timespec="seconds"),
             "Reason": self.reason,
         }
+
+    def as_record(self) -> dict[str, Any]:
+        """For storage. The FULL digest, because a truncated one cannot be
+           matched against and a tombstone that cannot be matched is not a
+           tombstone."""
+        return {
+            "digest": self.digest,
+            "created_at": self.created_at.isoformat(),
+            "reason": self.reason,
+        }
+
+    @classmethod
+    def from_record(cls, row: Mapping[str, Any]) -> "Tombstone":
+        return cls(
+            digest=str(row["digest"]),
+            created_at=as_instant(row.get("created_at"), default=DAWN_INSTANT),
+            reason=str(row.get("reason") or "article_17_erasure"),
+        )
 
 
 @dataclass
@@ -235,6 +256,35 @@ class SuppressionList:
     def __len__(self) -> int:
         return len(self.tombstones)
 
+    def as_records(self) -> list[dict[str, Any]]:
+        """Every tombstone, in full, for persisting."""
+        return [
+            stone.as_record()
+            for stone in sorted(
+                self.tombstones.values(), key=lambda s: s.created_at
+            )
+        ]
+
+    def load(self, rows: Iterable[Mapping[str, Any]]) -> int:
+        """Restore tombstones from storage, keeping the earlier date on a clash.
+
+        Without this an erasure lasts only as long as the process that
+        carried it out: the tombstone reaches the table, the next run builds
+        an empty suppression list, and the subject is re-ingested on the
+        following crawl. In-process tests never see it, because the list
+        they assert against is the one still in memory.
+        """
+        restored = 0
+        for row in rows:
+            if not row.get("digest"):
+                continue
+            stone = Tombstone.from_record(row)
+            existing = self.tombstones.get(stone.digest)
+            if existing is None or stone.created_at < existing.created_at:
+                self.tombstones[stone.digest] = stone
+            restored += 1
+        return restored
+
 
 # --------------------------------------------------------------------------
 # Certificates
@@ -290,6 +340,44 @@ class Certificate:
     @property
     def is_intact(self) -> bool:
         return bool(self.digest) and self.digest == self.compute_digest()
+
+    def as_record(self) -> dict[str, Any]:
+        """For storage: every field the digest commits to, untruncated.
+
+        A chain persisted from the display rows cannot be verified — the
+        digests are abbreviated and the payload fields are reformatted, so
+        recomputing gives a different answer and every certificate reads as
+        tampered with.
+        """
+        return {
+            "sequence": self.sequence,
+            "subject_digest": self.subject_digest,
+            "scope": self.scope.value,
+            "requested_at": self.requested_at.isoformat(),
+            "completed_at": self.completed_at.isoformat(),
+            "records_removed": self.records_removed,
+            "fields_rewritten": self.fields_rewritten,
+            "history_rows_removed": self.history_rows_removed,
+            "clusters_split": self.clusters_split,
+            "previous_digest": self.previous_digest,
+            "digest": self.digest,
+        }
+
+    @classmethod
+    def from_record(cls, row: Mapping[str, Any]) -> "Certificate":
+        return cls(
+            sequence=int(row["sequence"]),
+            subject_digest=str(row["subject_digest"]),
+            scope=Scope(str(row["scope"])),
+            requested_at=as_instant(row.get("requested_at"), default=DAWN_INSTANT),
+            completed_at=as_instant(row.get("completed_at"), default=DAWN_INSTANT),
+            records_removed=int(row.get("records_removed") or 0),
+            fields_rewritten=int(row.get("fields_rewritten") or 0),
+            history_rows_removed=int(row.get("history_rows_removed") or 0),
+            clusters_split=int(row.get("clusters_split") or 0),
+            previous_digest=str(row.get("previous_digest") or GENESIS),
+            digest=str(row.get("digest") or ""),
+        )
 
     def as_row(self) -> dict[str, Any]:
         return {
@@ -379,7 +467,24 @@ class CertificateChain:
         return not self.verify()
 
     def as_rows(self) -> list[dict[str, Any]]:
+        """For display."""
         return [c.as_row() for c in self.certificates]
+
+    def as_records(self) -> list[dict[str, Any]]:
+        """For storage, untruncated and in the digest's own field order."""
+        return [c.as_record() for c in self.certificates]
+
+    def load(self, rows: Iterable[Mapping[str, Any]]) -> int:
+        """Restore a chain from storage, in sequence order.
+
+        Replaces rather than appends: a chain is an ordered whole, and
+        merging a stored chain into a partly-built one would renumber
+        certificates and break every link after the join.
+        """
+        restored = [Certificate.from_record(row) for row in rows if row.get("digest")]
+        restored.sort(key=lambda c: c.sequence)
+        self.certificates = restored
+        return len(restored)
 
 
 # --------------------------------------------------------------------------
