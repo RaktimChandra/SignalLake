@@ -27,14 +27,14 @@ and keeping only the raw form means re-parsing on every read.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from signallake.core.blocking import ContactRecord
 from signallake.core.contracts import SILVER_CONTRACT, Contract, GateResult, gate
 from signallake.io.store import Store, Tables
-from signallake.layers.aliases import FIELD_ALIASES, harmonise
+from signallake.layers.aliases import harmonise
 
 Row = Mapping[str, Any]
 

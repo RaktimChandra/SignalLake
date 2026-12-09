@@ -10,8 +10,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import pytest
-
 from signallake.core.contracts import GOLD_CONTRACT, Contract, Required, Severity
 from signallake.io.store import MemoryStore, Tables
 from signallake.layers.bronze import ingest
@@ -20,7 +18,6 @@ from signallake.layers.gold import (
     GOLD_FIELDS,
     RESOLUTION_METHOD,
     SOURCE_TRUST,
-    beliefs_for,
     candidates_for,
     entity_id_for,
     publish,
@@ -68,8 +65,8 @@ class TestTrust:
         # The absence of an assessment is itself information. Defaulting high
         # would let a new connector quietly outrank a reviewed one.
         assert trust_for("brand_new_connector") == DEFAULT_TRUST
-        assert DEFAULT_TRUST < SOURCE_TRUST["crm"]
-        assert DEFAULT_TRUST < SOURCE_TRUST["web_crawl"]
+        assert SOURCE_TRUST["crm"] > DEFAULT_TRUST
+        assert SOURCE_TRUST["web_crawl"] > DEFAULT_TRUST
 
     def test_a_deployment_can_override_the_whole_table(self) -> None:
         # Trust is configuration. Numbers buried in a function stop being
@@ -160,7 +157,7 @@ class TestBeliefs:
         # provenance can name the row, and feeding those labels to the
         # confidence model would read two rows from one crawler as two
         # independent sources — exactly what noisy-OR exists to prevent.
-        store, silver = pipeline_to_silver([
+        _store, silver = pipeline_to_silver([
             {"name": "A B", "email": "a@acme.com", "job_title": "CFO",
              "observed_at": "2026-11-01"},
             {"name": "A B", "email": "a@acme.com", "job_title": "CFO",

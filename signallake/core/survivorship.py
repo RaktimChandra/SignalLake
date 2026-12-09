@@ -196,7 +196,7 @@ class Candidate:
         verified: bool = False,
         valid_from: datetime | str | None = None,
         valid_to: datetime | str | None = None,
-    ) -> "Candidate":
+    ) -> Candidate:
         """Coerce loose source input into a candidate.
 
         Trust is clamped rather than rejected: a bad config value should not
@@ -327,6 +327,13 @@ class FieldDecision:
             why = "; ".join(f"{r.candidate.source}: {r.reason}" for r in self.rejected)
             return f"{self.name}: no value survived" + (f" ({why})" if why else "")
 
+        # A sourced decision always carries both, and decide_field is the
+        # only thing that builds one. Stating the invariant is cheaper than
+        # a None check that can never be true, and it fails loudly if some
+        # later caller constructs a FieldDecision by hand and gets it wrong.
+        assert self.signals is not None, (
+            "a decision with a winner must carry that winner's signals"
+        )
         lines = [
             f"{self.name} = {self.value!r} from {self.winner.source} "
             f"at merit {self.merit:.3f}",

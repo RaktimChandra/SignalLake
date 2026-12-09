@@ -11,10 +11,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from signallake.core.erasure import SuppressionList
 from signallake.eval.run import evaluate
-from signallake.io.store import MemoryStore, Tables
-from signallake.resolve.pipeline import Pipeline
+from signallake.io.store import Tables
 from signallake.serve.api import (
     WRITE_TOKEN_ENV,
     build_service,

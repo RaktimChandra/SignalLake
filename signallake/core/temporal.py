@@ -33,7 +33,6 @@ and both bugs are miserable to find. With half-open, `end` of one period is
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
 from typing import Any, TypeVar
@@ -102,19 +101,19 @@ class Interval:
         """Half-open: the start instant is inside, the end instant is not."""
         return self.start <= instant < self.end
 
-    def overlaps(self, other: "Interval") -> bool:
+    def overlaps(self, other: Interval) -> bool:
         return self.start < other.end and other.start < self.end
 
-    def meets(self, other: "Interval") -> bool:
+    def meets(self, other: Interval) -> bool:
         """True when this interval ends exactly where the other begins."""
         return self.end == other.start
 
-    def intersection(self, other: "Interval") -> "Interval | None":
+    def intersection(self, other: Interval) -> Interval | None:
         if not self.overlaps(other):
             return None
         return Interval(max(self.start, other.start), min(self.end, other.end))
 
-    def close_at(self, instant: datetime) -> "Interval":
+    def close_at(self, instant: datetime) -> Interval:
         """Close an open interval, refusing to close it before it opened."""
         if instant < self.start:
             raise ValueError(

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
-
 from signallake.core.blocking import (
-    ContactRecord,
     DEFAULT_STRATEGIES,
+    ContactRecord,
     block_size_profile,
     build_blocks,
     candidate_pairs,
@@ -98,7 +96,9 @@ def test_the_phonetic_key_unites_spelling_variants_at_one_employer():
 def test_the_cross_employer_key_ignores_the_employer():
     """This is the key that follows a person who changed jobs."""
     a = key_given_family_formal(rec("1", full_name="Bob Smith", email="b@acme.com"))
-    b = key_given_family_formal(rec("2", full_name="Robert Smith", email="r@globex.com"))
+    b = key_given_family_formal(
+        rec("2", full_name="Robert Smith", email="r@globex.com")
+    )
     assert a == b
 
 

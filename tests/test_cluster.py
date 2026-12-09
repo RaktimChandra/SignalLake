@@ -14,7 +14,6 @@ from signallake.core.cluster import (
 )
 from signallake.core.scoring import Agreement, FeatureScore, PairScore
 
-
 #: Real feature names, each from a different evidence group. Invented names
 #: ("f0", "f1") used to work here, but PairScore now judges evidence by
 #: independent *group* rather than by column — so a fixture built from names

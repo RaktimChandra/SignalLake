@@ -75,7 +75,7 @@ def ingest_id(source: str, batch_id: str, digest: str) -> str:
     rather than appending a parallel set that later looks like independent
     corroboration.
     """
-    seed = f"{source}|{batch_id}|{digest}".encode("utf-8")
+    seed = f"{source}|{batch_id}|{digest}".encode()
     return "b-" + hashlib.sha256(seed).hexdigest()[:20]
 
 

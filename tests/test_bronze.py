@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import pytest
-
 from signallake.core.contracts import BRONZE_CONTRACT, Contract, Required, Severity
 from signallake.core.erasure import SuppressionList
 from signallake.io.store import MemoryStore, Tables

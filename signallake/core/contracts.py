@@ -43,13 +43,13 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 Row = Mapping[str, Any]
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     """How badly a broken rule matters.
 
     FATAL and ERROR both quarantine; the split exists so triage can tell
@@ -318,7 +318,7 @@ Check = Required | AnyOfRequired | Matches | InSet | InRange | MaxLength | Custo
 # --------------------------------------------------------------------------
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     ACCEPT = "accept"
     ACCEPT_WITH_WARNINGS = "accept_with_warnings"
     QUARANTINE = "quarantine"

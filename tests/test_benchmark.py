@@ -15,7 +15,6 @@ from signallake.core.scoring import Agreement, score_pair
 from signallake.eval.benchmark import (
     PRECISION_FLOOR,
     RECALL_FLOOR,
-    Benchmark,
     meets_bar,
     score,
     truth_pairs,
@@ -26,7 +25,6 @@ from signallake.eval.run import (
     key_by_record_id,
     main,
 )
-from signallake.io.store import MemoryStore, Tables
 from signallake.eval.seed import (
     ALL_CASES,
     CASE_DESCRIPTIONS,
@@ -36,6 +34,7 @@ from signallake.eval.seed import (
     summary_rows,
     truth,
 )
+from signallake.io.store import MemoryStore, Tables
 from signallake.layers.aliases import harmonise
 
 

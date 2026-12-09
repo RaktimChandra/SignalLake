@@ -55,10 +55,10 @@ import hmac
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
-from signallake.core.cluster import Cluster, ClusterResult, Thresholds, cluster_pairs
+from signallake.core.cluster import ClusterResult, Thresholds, cluster_pairs
 from signallake.core.normalise import normalise_email, normalise_phone
 from signallake.core.scoring import PairScore
 from signallake.core.survivorship import GoldenRecord
@@ -71,7 +71,7 @@ GENESIS = "0" * 64
    would make the chain unverifiable by anyone who did not see its birth."""
 
 
-class Scope(str, Enum):
+class Scope(StrEnum):
     """How much of a subject's footprint a request covers."""
 
     FULL = "full"
@@ -187,7 +187,7 @@ class Tombstone:
         }
 
     @classmethod
-    def from_record(cls, row: Mapping[str, Any]) -> "Tombstone":
+    def from_record(cls, row: Mapping[str, Any]) -> Tombstone:
         return cls(
             digest=str(row["digest"]),
             created_at=as_instant(row.get("created_at"), default=DAWN_INSTANT),
@@ -364,7 +364,7 @@ class Certificate:
         }
 
     @classmethod
-    def from_record(cls, row: Mapping[str, Any]) -> "Certificate":
+    def from_record(cls, row: Mapping[str, Any]) -> Certificate:
         return cls(
             sequence=int(row["sequence"]),
             subject_digest=str(row["subject_digest"]),
@@ -748,7 +748,10 @@ def erase(
         keys = (
             history_keys(request.subject_value)
             if history_keys is not None
-            else [k for k in history.keys() if _subject_in_key(k, report)]
+            # `.keys()` is BitemporalLog's own method, not a mapping's —
+            # dropping it (as a lint autofix did once) iterates the object
+            # itself, which is not iterable.
+            else [k for k in history.keys() if _subject_in_key(k, report)]  # noqa: SIM118
         )
         report.history_rows_removed = sum(history.purge(key) for key in keys)
 

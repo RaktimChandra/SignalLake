@@ -40,10 +40,10 @@ no real budget re-verifies everything.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from signallake.core.temporal import as_instant
@@ -158,7 +158,7 @@ def importance_for(field_name: str) -> float:
 # --------------------------------------------------------------------------
 
 
-class Band(str, Enum):
+class Band(StrEnum):
     FRESH = "fresh"
     ADEQUATE = "adequate"
     STALE = "stale"
@@ -222,7 +222,7 @@ class Observation:
         trust: float = 0.5,
         observed_at: datetime | str | None = None,
         verified: bool = False,
-    ) -> "Observation":
+    ) -> Observation:
         instant = as_instant(observed_at, default=datetime.now(timezone.utc))
         effective = max(trust, VERIFIED_TRUST) if verified else trust
         return cls(
@@ -325,7 +325,7 @@ class Belief:
         *,
         as_of: datetime | None = None,
         thresholds: Thresholds = DEFAULT_THRESHOLDS,
-    ) -> "Assessment":
+    ) -> Assessment:
         instant = as_of or datetime.now(timezone.utc)
         confidence = self.confidence_at(instant)
         return Assessment(
@@ -519,7 +519,7 @@ def coverage(
     one of those is a product you can sell.
     """
     instant = as_of or datetime.now(timezone.utc)
-    counts = {band: 0 for band in Band}
+    counts = dict.fromkeys(Band, 0)
     servable = 0
     total = 0
     for belief in beliefs:

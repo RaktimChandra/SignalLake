@@ -177,7 +177,7 @@ class Pipeline:
     gold_field_contract: Contract = GOLD_FIELD_CONTRACT
     _clock_start: float = field(default_factory=time.monotonic, repr=False)
 
-    def load(self) -> "Pipeline":
+    def load(self) -> Pipeline:
         """Restore the suppression list and certificate chain from the store.
 
         Called before anything that depends on them. Without it, erasure

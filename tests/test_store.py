@@ -260,6 +260,7 @@ class TestDeltaStore:
         # Resolution hands over enums, timestamps and dataclasses. Each needs
         # a defined landing rather than an exception three layers down.
         from datetime import datetime, timezone
+
         from signallake.core.confidence import Band
 
         store = DeltaStore(tmp_path / "lake")

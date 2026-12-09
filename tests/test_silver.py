@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import pytest
-
 from signallake.io.store import MemoryStore, Tables
 from signallake.layers.aliases import FIELD_ALIASES, harmonise, identifiers
 from signallake.layers.bronze import ingest

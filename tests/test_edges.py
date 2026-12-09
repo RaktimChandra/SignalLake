@@ -36,7 +36,6 @@ class TestNormaliseEdges:
         # The dangerous reading of an empty key is "these two agree". Every
         # record with an unusable company name would then corroborate every
         # other. It has to read as "nothing to compare" instead.
-        from signallake.core.blocking import ContactRecord
         from signallake.core.scoring import Agreement, score_pair
 
         left = ContactRecord.build("a", full_name="Alice Smith",

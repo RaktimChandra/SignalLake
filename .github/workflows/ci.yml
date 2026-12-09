@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+  # Fixed so a run is reproducible: the digests in the erasure tests are
+  # salted, and a random salt would make a failure impossible to reproduce
+  # locally. A real deployment sets its own and never commits it.
+  SIGNALLAKE_ERASURE_SALT: ci-only-salt-not-a-secret
+
+jobs:
+  check:
+    name: lint, types, tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[serve,dev]"
+
+      - name: Lint
+        run: ruff check signallake tests
+
+      - name: Types
+        run: mypy signallake --ignore-missing-imports
+
+      - name: Tests
+        # The coverage floor is a floor, not a target. It exists to catch a
+        # module landing with no tests at all, which is the failure it can
+        # actually detect; it says nothing about whether the tests are good.
+        run: |
+          pytest -q \
+            --cov=signallake \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            --cov-fail-under=95
+
+      - name: Upload coverage
+        if: matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  accuracy:
+    name: resolution accuracy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+
+      - name: Score against the labelled set
+        # A separate job because it fails for a different reason than the
+        # tests do. A red test says the code broke; a red benchmark says the
+        # resolver got *worse* — same precision floor, different problem,
+        # and a matcher quietly degrading is what this project is arranged
+        # to prevent. The step prints which planted case broke.
+        run: signallake benchmark
+
+      - name: Publish the score
+        if: always()
+        run: |
+          echo '### Resolution accuracy' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          signallake benchmark --json >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  dashboard:
+    name: build the dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: signallake dashboard dashboard/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: dashboard/index.html
+
+  container:
+    name: build the image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: signallake:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: The image must actually serve
+        # Building is not evidence. A container that builds and then exits
+        # on startup passes a build-only job and fails in production.
+        run: |
+          docker run -d --name signallake -p 8000:8000 \
+            -e SIGNALLAKE_WRITE_TOKEN=ci-token \
+            -e SIGNALLAKE_ERASURE_SALT=ci-salt \
+            signallake:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
+              echo "healthy after ${attempt}s"
+              curl -fsS http://localhost:8000/health
+              docker rm -f signallake
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "never became healthy; container logs follow"
+          docker logs signallake
+          exit 1

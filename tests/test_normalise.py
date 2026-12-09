@@ -19,7 +19,6 @@ from signallake.core.normalise import (
     strip_accents,
 )
 
-
 # --- company names ----------------------------------------------------------
 
 @pytest.mark.parametrize("raw", [
@@ -40,7 +39,9 @@ def test_accents_fold_so_one_company_stays_one():
 
 
 def test_ampersand_and_the_word_and_are_the_same_company():
-    assert normalise_company("Smith & Jones Ltd") == normalise_company("Smith and Jones")
+    assert normalise_company("Smith & Jones Ltd") == normalise_company(
+        "Smith and Jones"
+    )
 
 
 def test_a_leading_the_is_dropped():

@@ -44,7 +44,9 @@ class TestAsInstant:
         assert as_instant("not a date", default=DAWN) == DAWN
 
     def test_naive_datetime_is_read_as_utc(self) -> None:
-        got = as_instant(datetime(2026, 3, 1), default=DAWN)
+        # Deliberately naive: the point of the test is that a source
+        # extract without an offset is read as UTC rather than rejected.
+        got = as_instant(datetime(2026, 3, 1), default=DAWN)  # noqa: DTZ001
         assert got == utc(2026, 3, 1)
         assert got.tzinfo is timezone.utc
 

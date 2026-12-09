@@ -35,3 +35,41 @@ include = ["signallake*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+# An explicit set rather than ruff's whole catalogue. Everything here either
+# catches a defect (F, B, DTZ, RUF) or keeps the code uniform enough that a
+# diff shows intent rather than formatting (E, W, I, UP, SIM, C4).
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "DTZ", "RUF"]
+ignore = [
+  # Implicit string concatenation inside a collection. The rule exists to
+  # catch a missing comma, and every instance here is a deliberately
+  # wrapped f-string in a list of report lines — so it would flag correct
+  # code on every line of every summary() in the project.
+  "ISC001", "ISC003",
+  # `datetime.UTC` versus `timezone.utc`. Both are correct on the supported
+  # versions; churning 49 call sites buys nothing.
+  "UP017",
+  # Asserts in tests are the point.
+  "S101",
+  # Ambiguous unicode. The flagged characters are em-dashes, arrows and the
+  # multiplication sign in prose and docstrings, which are deliberate
+  # typography rather than homoglyph smuggling.
+  "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The dashboard is one embedded HTML/JS template. Wrapping a line inside it
+# changes the generated page rather than the source that generates it, so
+# the line-length rule measures the wrong thing here.
+"signallake/serve/dashboard.py" = ["E501"]
+# Tests reach into private helpers deliberately, to pin behaviour that has
+# no public surface yet.
+"tests/*" = ["SLF001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["signallake"]

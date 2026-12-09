@@ -1,0 +1,18 @@
+# For running it locally the way it runs deployed: a persistent lake on a
+# volume and the write token supplied rather than minted.
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      SIGNALLAKE_STORE: /data/lake
+      # Override these. The compose file is committed, so anything in it is
+      # public by definition.
+      SIGNALLAKE_WRITE_TOKEN: ${SIGNALLAKE_WRITE_TOKEN:-change-me-before-anything-real}
+      SIGNALLAKE_ERASURE_SALT: ${SIGNALLAKE_ERASURE_SALT:-change-me-too}
+    volumes:
+      - lake:/data
+    restart: unless-stopped
+
+volumes:
+  lake:

@@ -7,9 +7,10 @@ import math
 import pytest
 
 from signallake.core.blocking import ContactRecord
+from signallake.core.normalise import normalise_person
 from signallake.core.scoring import (
-    Agreement,
     DEFAULT_WEIGHTS,
+    Agreement,
     FeatureWeight,
     compare_given_names,
     compare_seniority,
@@ -18,7 +19,6 @@ from signallake.core.scoring import (
     score_pairs,
     weight_table,
 )
-from signallake.core.normalise import normalise_person
 
 
 def rec(record_id, **fields):
@@ -38,8 +38,10 @@ def test_a_weight_is_the_log_ratio_of_m_over_u():
 
 def test_a_discriminating_field_is_worth_more_bits():
     """Two random people share a surname far more often than a direct dial."""
-    assert DEFAULT_WEIGHTS["email"].weight_exact > DEFAULT_WEIGHTS["family_name"].weight_exact
-    assert DEFAULT_WEIGHTS["phone"].weight_exact > DEFAULT_WEIGHTS["company_name"].weight_exact
+    assert (DEFAULT_WEIGHTS["email"].weight_exact
+            > DEFAULT_WEIGHTS["family_name"].weight_exact)
+    assert (DEFAULT_WEIGHTS["phone"].weight_exact
+            > DEFAULT_WEIGHTS["company_name"].weight_exact)
 
 
 def test_disagreement_is_a_penalty():
@@ -144,7 +146,9 @@ def test_adjacent_bands_are_a_near_match():
 
 
 def test_distant_bands_disagree():
-    assert compare_seniority("Chief Executive Officer", "Intern")[0] is Agreement.DISAGREE
+    assert compare_seniority(
+        "Chief Executive Officer", "Intern"
+    )[0] is Agreement.DISAGREE
 
 
 def test_an_unrecognised_title_is_not_comparable_rather_than_junior():
@@ -287,7 +291,7 @@ def test_scoring_a_batch_sorts_strongest_first():
         "c": rec("c", full_name="Hans Mueller", email="hans@globex.de"),
     }
     scored = score_pairs(records, [("a", "c"), ("a", "b")])
-    assert [(s.left_id, s.right_id) for s in scored][0] == ("a", "b")
+    assert next((s.left_id, s.right_id) for s in scored) == ("a", "b")
 
 
 def test_a_pair_naming_an_unknown_record_is_skipped_not_raised():

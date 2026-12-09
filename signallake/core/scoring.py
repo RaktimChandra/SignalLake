@@ -41,7 +41,7 @@ Frequency adjustment below is the defence.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -49,7 +49,7 @@ from typing import Any
 from rapidfuzz.distance import JaroWinkler
 
 from .blocking import ContactRecord
-from .normalise import DIMINUTIVES, seniority
+from .normalise import seniority
 
 
 class Agreement(Enum):
@@ -83,7 +83,9 @@ class FeatureWeight:
             ("m_near", self.m_near), ("u_near", self.u_near),
         ):
             if not 0.0 <= value <= 1.0:
-                raise ValueError(f"{self.name}.{label} must be a probability, got {value}")
+                raise ValueError(
+                    f"{self.name}.{label} must be a probability, got {value}"
+                )
         if self.m_exact <= 0 or self.u_exact <= 0:
             raise ValueError(f"{self.name}: m_exact and u_exact must be above zero")
 
@@ -332,7 +334,9 @@ def _compare_exact(left: str, right: str) -> Agreement:
     return Agreement.EXACT if left == right else Agreement.DISAGREE
 
 
-def _compare_fuzzy(left: str, right: str, threshold: float = NEAR_MATCH_THRESHOLD) -> Agreement:
+def _compare_fuzzy(
+    left: str, right: str, threshold: float = NEAR_MATCH_THRESHOLD
+) -> Agreement:
     if not left or not right:
         return Agreement.NOT_COMPARABLE
     if left == right:
@@ -550,7 +554,9 @@ def max_possible_score(weights: dict[str, FeatureWeight] | None = None) -> float
     return round(sum(w.weight_exact for w in weights.values()), 4)
 
 
-def weight_table(weights: dict[str, FeatureWeight] | None = None) -> list[dict[str, Any]]:
+def weight_table(
+    weights: dict[str, FeatureWeight] | None = None,
+) -> list[dict[str, Any]]:
     """The weights as a table, for the tuning report."""
     weights = weights or DEFAULT_WEIGHTS
     rows = []

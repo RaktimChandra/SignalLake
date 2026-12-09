@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
+from typing import Any
 
 import jellyfish
 
@@ -78,7 +79,7 @@ class ContactRecord:
     phone_e164: str = field(default="", compare=False)
 
     @classmethod
-    def build(cls, record_id: str, **fields: str) -> "ContactRecord":
+    def build(cls, record_id: str, **fields: str) -> ContactRecord:
         """Construct with every derived field computed."""
         raw = {k: (v or "") for k, v in fields.items()}
         email_parts = normalise_email(raw.get("email"))
@@ -327,14 +328,14 @@ def iter_pairs(result: BlockingResult) -> Iterator[tuple[str, str, set[str]]]:
 def block_size_profile(
     records: Sequence[ContactRecord],
     strategies: Sequence[tuple[str, KeyFn]] = DEFAULT_STRATEGIES,
-) -> list[dict[str, object]]:
+) -> list[dict[str, Any]]:
     """Per-strategy block statistics, largest block first.
 
     What a tuning session reads: a strategy whose largest block dwarfs its
     median has a generic key hiding in it, and that is the one to fix.
     """
     blocks = build_blocks(records, strategies)
-    rows = []
+    rows: list[dict[str, Any]] = []
     for name, _ in strategies:
         sizes = sorted((len(ids) for ids in blocks[name].values()), reverse=True)
         comparable = [s for s in sizes if s > 1]

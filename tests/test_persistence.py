@@ -73,7 +73,7 @@ class TestTombstoneRecords:
         held.add("a@b.com", at=NOW)
         held.load([{"digest": held.as_records()[0]["digest"],
                     "created_at": earlier.isoformat(), "reason": "x"}])
-        assert list(held.tombstones.values())[0].created_at == earlier
+        assert next(iter(held.tombstones.values())).created_at == earlier
 
     def test_rows_without_a_digest_are_skipped(self) -> None:
         held = SuppressionList(salt=SALT)

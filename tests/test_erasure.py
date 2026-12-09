@@ -212,7 +212,8 @@ class TestCertificateChain:
 
     def test_each_certificate_commits_to_its_predecessor(self) -> None:
         built = self._three()
-        for earlier, later in zip(built.certificates, built.certificates[1:]):
+        pairs = zip(built.certificates, built.certificates[1:], strict=False)
+        for earlier, later in pairs:
             assert later.previous_digest == earlier.digest
 
     def test_an_intact_chain_reports_no_problems(self) -> None:
@@ -305,7 +306,8 @@ class TestFindSubjectRecords:
         assert find_subject_records(rows(), request) == ["r1"]
 
     def test_it_finds_every_matching_record_once(self) -> None:
-        batch = rows() + [
+        batch = [
+            *rows(),
             {"record_id": "r4", "email": " priya@acme.com ", "source": "other"},
         ]
         request = ErasureRequest("priya@acme.com", REQUESTED)

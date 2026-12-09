@@ -40,11 +40,11 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, runtime_checkable
 
 Record = Mapping[str, Any]
 
@@ -236,7 +236,10 @@ class DeltaStore:
 
         return DeltaTable.is_deltatable(str(self._path(table)))
 
-    def _to_arrow(self, rows: Sequence[Record], table: str, mode: str):
+    def _to_arrow(
+        self, rows: Sequence[Record], table: str,
+        mode: Literal["append", "overwrite"],
+    ):
         import pyarrow as pa
 
         if not rows:
@@ -273,7 +276,10 @@ class DeltaStore:
             for name in columns
         })
 
-    def _write(self, table: str, rows: Sequence[Record], mode: str) -> Commit:
+    def _write(
+        self, table: str, rows: Sequence[Record],
+        mode: Literal["append", "overwrite"],
+    ) -> Commit:
         from deltalake import write_deltalake
 
         write_deltalake(

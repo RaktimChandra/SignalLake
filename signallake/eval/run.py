@@ -16,12 +16,11 @@ working loudly rather than scoring the wrong rows quietly.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from dataclasses import replace as replace_dataclass
 from datetime import datetime, timezone
 from typing import Any
-
-from dataclasses import replace as replace_dataclass
 
 from signallake.core.contracts import SILVER_CONTRACT, Contract
 from signallake.core.erasure import ErasureRequest, SuppressionList
