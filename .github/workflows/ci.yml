@@ -39,10 +39,11 @@ jobs:
           pip install -e ".[serve,dev]"
 
       - name: Lint
-        run: ruff check signallake tests
+        run: ruff check .
 
       - name: Types
-        run: mypy signallake --ignore-missing-imports
+        # Configuration lives in pyproject.toml so this and a local run agree.
+        run: mypy
 
       - name: Tests
         # The coverage floor is a floor, not a target. It exists to catch a
@@ -89,21 +90,52 @@ jobs:
           signallake benchmark --json >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
-  dashboard:
-    name: build the dashboard
+  console:
+    name: build the console
     runs-on: ubuntu-latest
+    # The console is a separate toolchain from the library, and it fails for
+    # a separate reason: a snapshot key renamed in Python type-checks fine on
+    # both sides and renders `undefined` in a browser. tests/test_snapshot.py
+    # pins the contract; this job proves the two halves still build together.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: pip install -e ".[dev]"
-      - run: signallake dashboard dashboard/index.html
+
+      - name: Fail if the committed snapshot drifted
+        # Two fields move on every run by design — the build timestamp and
+        # the measured resolve time — so a plain `git diff` would fail
+        # always and be switched off within a week. Compare everything else.
+        run: |
+          cp frontend/src/data/snapshot.json /tmp/committed.json
+          signallake snapshot
+          jq -S 'del(.built_at, .run.seconds)' /tmp/committed.json > /tmp/a.json
+          jq -S 'del(.built_at, .run.seconds)' frontend/src/data/snapshot.json > /tmp/b.json
+          if ! diff -q /tmp/a.json /tmp/b.json > /dev/null; then
+            echo "::error::frontend/src/data/snapshot.json is stale — run 'signallake snapshot' and commit it"
+            diff /tmp/a.json /tmp/b.json | head -40
+            exit 1
+          fi
+          git checkout -- frontend/src/data/snapshot.json
+
+      - name: Type-check and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
       - uses: actions/upload-artifact@v4
         with:
-          name: dashboard
-          path: dashboard/index.html
+          name: console
+          path: frontend/dist
 
   container:
     name: build the image

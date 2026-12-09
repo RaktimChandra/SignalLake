@@ -48,8 +48,10 @@ pip install -e ".[serve,dev]"
 
 signallake demo        # resolve the labelled dataset, then erase a record
 signallake benchmark   # score the resolver; non-zero exit if it regressed
-signallake dashboard   # build a self-contained dashboard/index.html
+signallake snapshot    # capture a resolved run as JSON for the console
 signallake serve       # the API on :8000, docs at /docs
+
+cd frontend && npm ci && npm run dev   # the console on :5173
 ```
 
 `signallake demo` resolves 36 records into 26 entities, scores itself
@@ -142,7 +144,9 @@ nothing.
   layers/   bronze → silver → gold        medallion
   resolve/  pipeline                      orchestration, stops where it should
   eval/     seed + benchmark              the labelled set and the score
-  serve/    api + dashboard               FastAPI, one-file dashboard
+  serve/    api + snapshot                FastAPI, and the console's data
+
+  frontend/ the resolution console        Vite + React + TypeScript
 ```
 
 **The hard part is not the engine.** It is the resolution logic, the
@@ -221,7 +225,7 @@ One malformed record killing a ten-million-row load is how pipelines come to
 be run with validation switched off, which is strictly worse than no
 contract at all because now nobody knows what got in. Per-row tolerance
 without a batch limit is how a layer ends up half empty while every
-dashboard stays green. Quarantine keeps the original payload so recovery is
+report stays green. Quarantine keeps the original payload so recovery is
 a replay, not a re-fetch — and for a source that has moved on, a re-fetch
 would not return the same rows.
 
@@ -280,6 +284,56 @@ mode of the alternative is a demo deployed with its write endpoints open.
 
 ---
 
+## The console
+
+`frontend/` is a Vite + React + TypeScript application, not a generated
+page. It was a generated page first, and the reason it stopped being one is
+worth stating: emitting HTML from a Python `str.format()` template meant
+every change to a hover state went through doubled braces, and the review
+question "does this read correctly?" could not be answered without running
+the generator. Data on one side, rendering on the other.
+
+It ships an embedded snapshot and refetches from a live API when one is
+configured, so **the page works with no service running**. A dashboard that
+shows an error screen when the backend is asleep is a dashboard that fails
+in the one meeting that matters. The status strip states which of the two
+it is showing, permanently, rather than only when something is wrong.
+
+Four pieces are interactive, each because it turns a claim into something
+you can argue with:
+
+| | |
+|---|---|
+| **Evidence waterfall** | one scored pair decomposed into signed bars from a centre line, with the merge and review thresholds marked. `+18.13` says nothing; `+9.27 domain, +8.26 surname, −6.64 generation` is a claim a reviewer can disagree with |
+| **Cluster graph** | the records inside an entity and the edges that joined them, thickness by bit weight. A **rejected** pair is drawn dashed rather than omitted, because an absent line and a line nobody drew are different facts and the second is the one that explains a split. Laid out on a circle, not by force simulation — a force layout is non-deterministic, so two screenshots cannot be compared |
+| **Bitemporal scrubber** | two draggable axes, valid time and system time, that genuinely re-filter the field table. Rows **vanish** rather than grey out: a value not yet believed is absent, not dimmed |
+| **Command palette** | ⌘K, subsequence matching over entities and views |
+
+**Every data colour was validated, not chosen.** The band ramp, the
+diverging pair and all chrome text were run through a contrast and
+colour-vision-deficiency checker *against these two surfaces* rather than
+against white and black. That caught a real defect: the obvious first
+choice — a status palette, warning against serious — measures ΔE 12.1 on
+the normal-vision scale, under the floor of 15, so a full-colour reader
+cannot reliably tell those two segments apart. It was replaced with a
+single-hue ordinal ramp, and polarity is carried by the ordering, the
+labels and the serve-line divider instead. The light theme needed its own
+steps rather than an inverted copy: the reference ramp's lightest step
+falls to 1.80:1 on this paper ground.
+
+The snapshot is a contract between two languages that no compiler checks —
+Python writes the JSON, hand-written TypeScript types read it — so
+`tests/test_snapshot.py` pins its shape, and CI fails if the committed
+snapshot has drifted from the code that produces it.
+
+```bash
+signallake snapshot                    # regenerate frontend/src/data/snapshot.json
+cd frontend && npm ci && npm run dev   # :5173
+npm run build                          # static site in frontend/dist
+```
+
+---
+
 ## Running it
 
 ```bash
@@ -294,7 +348,8 @@ docker compose up --build          # :8000, lake on a volume
 
 Deploy blueprints are committed: `render.yaml` for the API (on a disk, not
 ephemeral storage — a restart onto an empty filesystem would lose every
-tombstone and certificate) and `vercel.json` for the dashboard.
+tombstone and certificate) and `vercel.json` for the console, which builds
+the snapshot with Python and then the static site with Vite.
 
 ---
 
@@ -302,13 +357,16 @@ tombstone and certificate) and `vercel.json` for the dashboard.
 
 | | |
 |---|---|
-| ~9,500 lines | library code across 21 modules |
-| ~7,800 lines | tests — **884 of them, 99% coverage** |
-| 4 gates in CI | lint, types, tests with a coverage floor, and the accuracy benchmark |
+| ~9,100 lines | library code across 21 modules |
+| ~7,900 lines | tests — **910 of them, 99% coverage** |
+| ~3,900 lines | the console — TypeScript, CSS, no UI framework beyond React |
+| 5 gates in CI | lint, types, tests with a coverage floor, the accuracy benchmark, and the console build |
 
 The accuracy benchmark is a separate CI job on purpose: a red test says the
 code broke, a red benchmark says the resolver got *worse*. Different
-problems, and the second is the one that matters here.
+problems, and the second is the one that matters here. The console build is
+separate for the same reason: it fails when the snapshot contract drifts,
+which no amount of Python testing detects.
 
 ---
 
@@ -335,6 +393,10 @@ looked at closely.
 - **Tombstones are pseudonymised, not anonymous** — see above.
 - **No incremental resolution.** Each run re-resolves the whole of silver.
   Correct, and wasteful past a certain size.
+- **The console has no automated visual regression test.** Its logic is
+  type-checked and its data contract is pinned, but layout is verified by
+  rendering it and looking — which catches what a screenshot diff catches,
+  once, by hand.
 
 ---
 

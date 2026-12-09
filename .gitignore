@@ -11,6 +11,14 @@ coverage.xml
 htmlcov/
 lake/
 out/
+.mypy_cache/
+.ruff_cache/
 
-# Generated dashboard — rebuilt by `python -m signallake.serve.dashboard`
-dashboard/index.html
+# The console. `snapshot.json` is committed on purpose — it is what makes
+# the page work with no service running — and CI fails if it has drifted
+# from the code that produces it.
+node_modules/
+frontend/dist/
+frontend/shots.py
+*.local
+*.tsbuildinfo

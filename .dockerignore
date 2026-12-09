@@ -9,7 +9,9 @@ __pycache__
 coverage.xml
 tests
 docs
-dashboard
 data
 config
 *.egg-info
+# The console is a separate deployment target (static hosting), not part
+# of the API image. node_modules alone is larger than the whole image.
+frontend

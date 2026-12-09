@@ -39,6 +39,10 @@ filterwarnings = ["ignore::DeprecationWarning"]
 [tool.ruff]
 line-length = 88
 target-version = "py311"
+# The console is a TypeScript project with its own toolchain (tsc, Vite).
+# The only Python under it is a screenshot harness run by hand, and holding
+# a throwaway dev script to the shipped code's import ordering is noise.
+extend-exclude = ["frontend"]
 
 [tool.ruff.lint]
 # An explicit set rather than ruff's whole catalogue. Everything here either
@@ -73,3 +77,22 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["signallake"]
+
+[tool.mypy]
+# Configured here rather than as flags on the CI command, so that a local
+# run and the gate agree. They disagreeing is how a type error ships.
+# No `python_version` pin: mypy then checks against the interpreter it runs
+# on, and the CI matrix runs it on each supported version. Pinning 3.11
+# while the installed numpy stubs target 3.13 makes mypy fail inside
+# someone else's stub file, which tells you nothing about this code.
+files = ["signallake"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+# pyarrow and deltalake ship no py.typed marker. Silencing the whole run
+# with --ignore-missing-imports would also silence a genuine typo in a
+# first-party import, so the exemption is named.
+module = ["pyarrow.*", "deltalake.*"]
+ignore_missing_imports = true
