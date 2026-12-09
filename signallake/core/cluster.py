@@ -413,10 +413,18 @@ def cluster_pairs(
         if band is Band.REVIEW:
             result.review_pairs.append(score)
         elif band is Band.MERGE:
-            # Thin evidence never auto-merges however high it scores: one
-            # agreeing field with everything else blank is an absence of
-            # contradiction, not a match.
-            if score.evidence_is_thin:
+            # Two reasons a merge-band pair still does not become an edge,
+            # and both route it to review rather than discarding it.
+            #
+            # Thin evidence: one agreeing field with everything else blank is
+            # an absence of contradiction, not a match, however high it
+            # scores on that single feature.
+            #
+            # A veto: a stated disagreement on a near-deterministic field —
+            # see PairScore.vetoes. Review, not rejection, because the
+            # residual false-veto case (a legal name against a preferred
+            # one) is real and a person can settle it in seconds.
+            if score.evidence_is_thin or score.is_vetoed:
                 result.review_pairs.append(score)
             else:
                 merge_edges.append(score)

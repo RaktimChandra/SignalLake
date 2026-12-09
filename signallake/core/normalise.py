@@ -152,9 +152,21 @@ _TITLES = frozenset({
     "MR", "MRS", "MS", "MISS", "DR", "PROF", "PROFESSOR", "SIR", "DAME",
     "REV", "HON", "CAPT", "MAJ", "COL", "LT", "SGT", "ENG", "ER",
 })
+# Credentials. These genuinely carry no identity: whether a source writes
+# "PhD" says nothing about which person it is.
 _POST_NOMINALS = frozenset({
-    "JR", "SR", "II", "III", "IV", "V", "PHD", "MD", "MBA", "CPA", "ESQ",
-    "CFA", "PE", "RN", "DDS", "JD", "MSC", "BSC", "MS", "BA", "MA",
+    "PHD", "MD", "MBA", "CPA", "ESQ", "CFA", "PE", "RN", "DDS", "JD",
+    "MSC", "BSC", "MS", "BA", "MA",
+})
+
+# Generational suffixes are NOT credentials, and treating them as such was a
+# real bug: "Eli Okonkwo Sr." and "Eli Okonkwo Jr." normalised to the same
+# name, so a father and son at one firm agreed on every field and merged.
+# A differing generational suffix is close to conclusive evidence of two
+# different people — it is the one case where two people genuinely do share
+# a full name, an employer and an address.
+GENERATIONAL_SUFFIXES = frozenset({
+    "JR", "SR", "JNR", "SNR", "I", "II", "III", "IV", "V", "VI",
 })
 
 # Name particles belong with the family name and are written inconsistently:
@@ -178,6 +190,10 @@ class PersonName:
     middle: tuple[str, ...] = ()
     family: str = ""
     particles: tuple[str, ...] = ()
+    suffix: str = ""
+    """A generational suffix — JR, SR, III. Kept because it is identity, not
+       decoration: it is the one marker that separates two people who share
+       a full name, an employer and a postal address."""
 
     @property
     def family_key(self) -> str:
@@ -211,6 +227,25 @@ def _clean_name_tokens(raw: str) -> list[str]:
     return [t for t in tokens if t not in _TITLES and t not in _POST_NOMINALS]
 
 
+def _split_suffix(
+    tokens: list[str], *, keep_at_least: int = 2
+) -> tuple[list[str], str]:
+    """Pull a trailing generational suffix off the name tokens.
+
+    Taken off *before* the given/family split, not after. Splitting first
+    makes the suffix the last token and therefore the family name — "Eli
+    Okonkwo Jr." parsed as family "JR", which is worse than dropping it.
+
+    `keep_at_least` is how many tokens must survive, so a lone "Jr" or a
+    one-token name is left intact rather than reduced to nothing. It is 2 for
+    a whole name, which still needs a given and a family part, and 1 for the
+    given side of a "Family, Given Jr." form, which does not.
+    """
+    if len(tokens) > keep_at_least and tokens[-1] in GENERATIONAL_SUFFIXES:
+        return tokens[:-1], tokens[-1]
+    return tokens, ""
+
+
 def normalise_person(raw: str | None) -> PersonName:
     """Parse a free-text person name into canonical parts.
 
@@ -240,14 +275,18 @@ def normalise_person(raw: str | None) -> PersonName:
         else:
             text = left
 
-    if not family_tokens and not given_tokens:
+    suffix = ""
+    if family_tokens or given_tokens:
+        given_tokens, suffix = _split_suffix(given_tokens, keep_at_least=1)
+    else:
         tokens = _clean_name_tokens(text)
+        tokens, suffix = _split_suffix(tokens)
         if not tokens:
-            return PersonName()
+            return PersonName(suffix=suffix)
         if len(tokens) == 1:
             # One token alone is a family name, not a given name: it is what
             # a source means by "Raman" with no first name on file.
-            return PersonName(family=tokens[0])
+            return PersonName(family=tokens[0], suffix=suffix)
         family_tokens, given_tokens = [tokens[-1]], tokens[:-1]
         # Pull trailing particles out of the given side onto the family side.
         while given_tokens and given_tokens[-1] in _PARTICLES:
@@ -255,14 +294,17 @@ def normalise_person(raw: str | None) -> PersonName:
 
 
     if not family_tokens:
-        return PersonName(given=given_tokens[0] if given_tokens else "")
+        return PersonName(
+            given=given_tokens[0] if given_tokens else "", suffix=suffix
+        )
 
     particles = tuple(t for t in family_tokens[:-1] if t in _PARTICLES)
     family = family_tokens[-1]
     given = given_tokens[0] if given_tokens else ""
     middle = tuple(given_tokens[1:])
 
-    return PersonName(given=given, middle=middle, family=family, particles=particles)
+    return PersonName(given=given, middle=middle, family=family,
+                      particles=particles, suffix=suffix)
 
 
 # ---------------------------------------------------------------------------

@@ -15,14 +15,38 @@ from signallake.core.cluster import (
 from signallake.core.scoring import Agreement, FeatureScore, PairScore
 
 
+#: Real feature names, each from a different evidence group. Invented names
+#: ("f0", "f1") used to work here, but PairScore now judges evidence by
+#: independent *group* rather than by column — so a fixture built from names
+#: the scorer does not recognise scores zero agreeing groups and is held as
+#: thin. These tests are about clustering, not about naming, so they use
+#: names that mean what the clusterer will read.
+_GROUPED_FEATURES = ("email", "phone", "family_name", "employer_domain",
+                     "title_seniority")
+
+
 def pair(left, right, score, comparable=3):
-    """A PairScore with a chosen total and a chosen comparable-feature count."""
+    """A PairScore with a chosen total and a chosen comparable-feature count.
+
+    The whole weight sits on the first feature; the rest are zero-weight
+    agreements present only to make the evidence non-thin.
+    """
     features = [
-        FeatureScore(feature=f"f{i}", agreement=Agreement.EXACT,
-                     weight=score if i == 0 else 0.0)
-        for i in range(comparable)
+        FeatureScore(feature=_GROUPED_FEATURES[index],
+                     agreement=Agreement.EXACT,
+                     weight=score if index == 0 else 0.0)
+        for index in range(comparable)
     ]
     return PairScore(left_id=left, right_id=right, features=features)
+
+
+def thin_pair(left, right, score):
+    """A pair resting on one kind of evidence alone."""
+    return PairScore(
+        left_id=left, right_id=right,
+        features=[FeatureScore(feature="family_name",
+                               agreement=Agreement.EXACT, weight=score)],
+    )
 
 
 def members_of(result):

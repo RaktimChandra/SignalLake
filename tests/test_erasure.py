@@ -38,20 +38,22 @@ COMPLETED = datetime(2026, 11, 21, tzinfo=timezone.utc)
 
 
 def pair(left: str, right: str, score: float) -> PairScore:
-    """A merge-strength pair with two comparable features.
+    """A merge-strength pair with two *independent kinds* of evidence.
 
-    Two, not one, on purpose: the scoring module's thin-evidence guard
-    withholds any pair resting on a single comparable field, so a one-feature
-    fixture would never merge and these tests would be asserting against the
-    guard rather than against erasure.
+    Two groups, not two columns: the thin-evidence guard withholds any pair
+    resting on one kind of evidence, so `family_name` plus `given_name`
+    would not do — both measure the name. A fixture that tripped the guard
+    would leave these tests asserting against the guard rather than against
+    erasure.
     """
     half = score / 2.0
     return PairScore(
         left_id=left,
         right_id=right,
         features=[
-            FeatureScore("surname", Agreement.EXACT, half, note="test fixture"),
-            FeatureScore("employer", Agreement.EXACT, half, note="test fixture"),
+            FeatureScore("family_name", Agreement.EXACT, half,
+                         note="test fixture"),
+            FeatureScore("phone", Agreement.EXACT, half, note="test fixture"),
         ],
     )
 

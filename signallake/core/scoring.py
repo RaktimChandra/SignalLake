@@ -125,9 +125,16 @@ class FeatureWeight:
 # matching records still disagree; u values reflect coincidental agreement.
 DEFAULT_WEIGHTS: dict[str, FeatureWeight] = {
     # An exact personal email is near-conclusive: two different people
-    # essentially never share one.
+    # essentially never share one. A *near* match is far weaker than it
+    # looks, and u_near reflects that: corporate local parts are generated
+    # from names by a formula, so two colleagues sharing a surname have
+    # near-identical addresses by construction. Among the pairs blocking
+    # actually feeds the scorer — which already agree on something — a near
+    # match is commonplace rather than rare. Estimating u on the general
+    # population instead of the blocked one gave +7.45 bits to
+    # "m.lindqvist" against "i.lindqvist", two different people.
     "email": FeatureWeight("email", m_exact=0.72, u_exact=0.00004,
-                           m_near=0.14, u_near=0.0008),
+                           m_near=0.14, u_near=0.060),
     # A direct dial is nearly as strong, but switchboards create real
     # coincidental agreement, so u is higher than email's.
     "phone": FeatureWeight("phone", m_exact=0.55, u_exact=0.0004),
@@ -148,6 +155,12 @@ DEFAULT_WEIGHTS: dict[str, FeatureWeight] = {
     # Titles change constantly, so a disagreement is weak evidence against.
     # Seniority band is the part that carries signal.
     "title_seniority": FeatureWeight("title_seniority", m_exact=0.61, u_exact=0.19),
+    # Generational suffix. Only comparable when both sides carry one, which
+    # is rare — and when they differ it is close to conclusive, because a
+    # father and son are the one case where two people genuinely share a
+    # full name, an employer, a domain and an address. Every other feature
+    # agrees for them, so this has to be strong enough to overrule the lot.
+    "generation": FeatureWeight("generation", m_exact=0.99, u_exact=0.001),
 }
 
 # Surnames are not uniformly distributed. Agreeing on a rare one is far
@@ -196,6 +209,19 @@ class FeatureScore:
         return f"{self.feature} {verb} ({self.weight:+.2f} bits){note}"
 
 
+EVIDENCE_GROUPS: dict[str, frozenset[str]] = {
+    # Features that measure the same underlying fact, grouped so that
+    # corroboration is counted once per fact rather than once per column.
+    # Fellegi-Sunter assumes conditional independence between features, and
+    # these groups are where that assumption breaks in contact data.
+    "name": frozenset({"given_name", "family_name", "generation"}),
+    "email": frozenset({"email"}),
+    "phone": frozenset({"phone"}),
+    "employer": frozenset({"employer_domain", "company_name"}),
+    "title": frozenset({"title_seniority"}),
+}
+
+
 @dataclass
 class PairScore:
     """The full, decomposable score for one candidate pair."""
@@ -203,6 +229,26 @@ class PairScore:
     left_id: str
     right_id: str
     features: list[FeatureScore] = field(default_factory=list)
+    vetoes: list[str] = field(default_factory=list)
+    """Reasons this pair must not be merged automatically, whatever it scores.
+
+    Why vetoes exist at all, in a module that is otherwise purely
+    probabilistic: a handful of comparisons are near-deterministic, and
+    expressing near-certainty through an m value means picking a number like
+    0.0001 — which is not an estimate of anything, it is a threshold in
+    disguise, chosen to make one case land on the right side of a bar.
+    Writing the rule down as a rule is more honest and far easier to review.
+
+    This is standard practice in production linkage: a probabilistic score
+    plus a small, explicit set of hard constraints. The set is kept small on
+    purpose, and a veto routes to **review**, never to rejection — see
+    `Thresholds` in cluster.py. A vetoed pair is one a human should look at,
+    not one the system is certain about.
+    """
+
+    @property
+    def is_vetoed(self) -> bool:
+        return bool(self.vetoes)
 
     @property
     def score(self) -> float:
@@ -215,15 +261,39 @@ class PairScore:
         )
 
     @property
-    def evidence_is_thin(self) -> bool:
-        """True when too little was comparable to trust the score either way.
+    def agreeing_groups(self) -> list[str]:
+        """Which independent kinds of evidence actually agree.
 
-        A pair agreeing on one field and blank on every other can clear a
-        threshold on that single feature. That is not a match, it is an
-        absence of contradiction, and it is the most common source of false
+        Grouped rather than counted feature by feature, because several
+        features measure one fact. A full name agreeing is ONE piece of
+        evidence — "the name matches" — not two, and counting `given_name`
+        and `family_name` separately let an exact name match with nothing
+        else comparable look like two independent corroborations.
+
+        That is how "Amara Diallo" against "Amara Diallo" with no email, no
+        phone and no shared employer was auto-merged in the seeded set. Two
+        people can share a full name; in B2B data the reason email and phone
+        exist at all is that names are not enough.
+        """
+        agreeing = {
+            feature.feature for feature in self.features
+            if feature.agreement in (Agreement.EXACT, Agreement.NEAR)
+        }
+        return sorted(
+            group for group, members in EVIDENCE_GROUPS.items()
+            if agreeing & members
+        )
+
+    @property
+    def evidence_is_thin(self) -> bool:
+        """True when too little independent evidence agrees to trust a merge.
+
+        A pair agreeing on one kind of thing and blank on every other can
+        clear a threshold on that alone. That is not a match, it is an
+        absence of contradiction, and it is the commonest source of false
         merges in sparse data.
         """
-        return self.comparable_features < 2
+        return len(self.agreeing_groups) < 2
 
     def explain(self) -> list[str]:
         """Every contribution, strongest evidence first."""
@@ -236,6 +306,7 @@ class PairScore:
             "Right": self.right_id,
             "Score": self.score,
             "Comparable features": self.comparable_features,
+            "Agreeing evidence": ", ".join(self.agreeing_groups),
             "Why": "; ".join(self.explain()),
         }
 
@@ -340,8 +411,21 @@ def score_pair(
     # Email — only personal addresses carry identity.
     le, re_ = left.email_parts, right.email_parts
     if le.is_personal_identity and re_.is_personal_identity:
-        add("email", _compare_fuzzy(le.address, re_.address),
-            le.address, re_.address)
+        # Exact on the whole address; fuzzy on the LOCAL PART only. The
+        # domain is two thirds of a typical address, so fuzzy-matching the
+        # whole string mostly measures whether two people work at the same
+        # company — which employer_domain already covers, and which would be
+        # the third place in this function where one fact gets counted twice.
+        if le.address and le.address == re_.address:
+            agreement = Agreement.EXACT
+        else:
+            agreement = _compare_fuzzy(le.local, re_.local)
+            if agreement is Agreement.EXACT:
+                # Same mailbox name at two employers: lena.fischer@acme and
+                # lena.fischer@globex. Suggestive of a job change, not proof
+                # of one, so it is reported as near rather than exact.
+                agreement = Agreement.NEAR
+        add("email", agreement, le.address, re_.address)
     else:
         add("email", Agreement.NOT_COMPARABLE, le.address, re_.address,
             "role account or missing")
@@ -360,14 +444,84 @@ def score_pair(
     given_agreement, given_note = compare_given_names(left.name, right.name)
     add("given_name", given_agreement, left.name.given, right.name.given, given_note)
 
-    add("employer_domain", _compare_exact(left.domain, right.domain),
-        left.domain, right.domain)
+    # Employer: ONE signal, consulted through a fallback hierarchy rather
+    # than summed across two features.
+    #
+    # Fellegi-Sunter assumes the features are conditionally independent
+    # given match status, and `employer_domain` and `company_name` are not
+    # remotely independent — they are the same fact measured two ways. Adding
+    # both gave +16.6 bits for agreeing on an employer, which on its own
+    # nearly cleared the merge bar: any two colleagues were most of the way
+    # to being declared one person before a single piece of personal
+    # evidence was considered. That one error was behind five of the planted
+    # benchmark failures, and it is the kind of mistake that is invisible in
+    # unit tests because each feature is individually correct.
+    #
+    # The domain is the stronger signal — canonical, unambiguous, hard to
+    # write two ways — so it decides whenever both sides have one. The
+    # company name is its fallback, consulted only when the domain cannot
+    # speak. The skipped feature is still recorded, so the explanation says
+    # why it was not counted instead of silently omitting it.
+    domain_agreement = _compare_exact(left.domain, right.domain)
+    add("employer_domain", domain_agreement, left.domain, right.domain)
 
-    add("company_name", _compare_fuzzy(left.company_key, right.company_key),
-        left.company_key, right.company_key)
+    if domain_agreement is Agreement.NOT_COMPARABLE:
+        add("company_name", _compare_fuzzy(left.company_key, right.company_key),
+            left.company_key, right.company_key)
+    else:
+        add("company_name", Agreement.NOT_COMPARABLE,
+            left.company_key, right.company_key,
+            "not consulted — the employer domain already decided this, and "
+            "counting both would weigh one fact twice")
 
     title_agreement, title_note = compare_seniority(left.title, right.title)
     add("title_seniority", title_agreement, left.title, right.title, title_note)
+
+    # Comparable only when both sides state a suffix. An absent suffix is not
+    # evidence of being the senior: most sources simply do not record it, so
+    # treating "" as a value would make every ordinary record disagree with
+    # every "Jr." and penalise a feature that is almost always missing.
+    left_suffix, right_suffix = left.name.suffix, right.name.suffix
+    if left_suffix and right_suffix:
+        add("generation", _compare_exact(left_suffix, right_suffix),
+            left_suffix, right_suffix,
+            "same generation" if left_suffix == right_suffix
+            else "different generations — a father and son share every other field")
+    else:
+        add("generation", Agreement.NOT_COMPARABLE, left_suffix, right_suffix,
+            "not stated on both sides")
+
+    # --- Vetoes -----------------------------------------------------------
+    # Both are about the name, because the name is the only field where a
+    # stated disagreement is close to decisive. Every other disagreement is
+    # routine: people change employer, email, phone and title constantly.
+
+    if left_suffix and right_suffix and left_suffix != right_suffix:
+        # Case C in the seeded set. A father and son at one firm agree on
+        # given name, surname, employer, domain and address, so no amount of
+        # weighting on the remaining features reaches the right answer: the
+        # suffix is the only field that distinguishes them, and it has to be
+        # allowed to decide.
+        result.vetoes.append(
+            f"stated generational suffixes differ ({left_suffix} against "
+            f"{right_suffix}): the one case where two people genuinely share "
+            f"a full name, an employer and an address"
+        )
+
+    if given_agreement is Agreement.DISAGREE and left.name.given and right.name.given:
+        # Cases B and G. Two colleagues sharing a surname is the commonest
+        # false-merge shape in B2B data, and surname plus employer agreement
+        # is worth more than a first-name disagreement is worth against it.
+        #
+        # Diminutives, initials and near-spellings are resolved as NEAR
+        # before this point, so reaching DISAGREE means two different names
+        # were fully stated. The residual risk is a legal name against a
+        # preferred one — Xiaoming filed as Michael — which is exactly why
+        # this routes to review instead of rejecting the pair.
+        result.vetoes.append(
+            f"given names are both stated and differ "
+            f"({left.name.given} against {right.name.given})"
+        )
 
     return result
 
