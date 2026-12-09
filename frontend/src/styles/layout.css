@@ -1,0 +1,331 @@
+/* The frame: masthead, status strip, main column, colophon. */
+
+.shell {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- masthead -------------------------------------------------------- */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--unit) * 6);
+  padding: 0 calc(var(--unit) * 5);
+  height: 50px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.masthead-brand {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--unit) * 2);
+}
+
+/* Three bars of increasing height: a signal meter. Drawn rather than
+   imported, because one 16px mark is not worth an icon dependency. */
+.brandmark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  transform: translateY(1px);
+}
+
+.brandmark i {
+  display: block;
+  width: 3px;
+  background: var(--signal);
+}
+
+.brandmark i:nth-child(1) { height: 6px; }
+.brandmark i:nth-child(2) { height: 13px; }
+.brandmark i:nth-child(3) { height: 9px; }
+
+.brandname {
+  font-size: var(--t-mid);
+  letter-spacing: -0.02em;
+}
+
+.brandrole {
+  color: var(--ink-3);
+}
+
+.masthead-nav {
+  display: flex;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.navitem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: var(--t-body);
+  white-space: nowrap;
+}
+
+.navitem:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.navitem[data-active="true"] {
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 -2px 0 0 var(--signal);
+}
+
+.navkey,
+kbd {
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  color: var(--ink-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  padding: 0 3px;
+  line-height: 1.45;
+}
+
+.navitem[data-active="true"] .navkey {
+  color: var(--ink-2);
+}
+
+.masthead-tools {
+  display: flex;
+  gap: var(--unit);
+}
+
+.toolbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+.toolbtn:hover {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+
+/* ---- status strip ---------------------------------------------------- */
+
+.statusstrip {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--unit) * 5);
+  padding: 0 calc(var(--unit) * 5);
+  height: 32px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--plane);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  position: sticky;
+  top: 50px;
+  z-index: 29;
+}
+
+.status-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.status-origin[data-origin="live"] {
+  color: var(--good);
+}
+
+.status-origin[data-origin="live"] .status-dot {
+  background: var(--good);
+}
+
+.status-busy {
+  color: var(--signal);
+}
+
+.status-fact {
+  color: var(--ink-3);
+}
+
+.status-fact .num {
+  color: var(--ink);
+}
+
+.status-api {
+  margin-left: auto;
+  flex: 0 1 340px;
+}
+
+.status-api input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  padding: 3px 7px;
+}
+
+.status-api input::placeholder {
+  color: var(--ink-3);
+}
+
+.status-api input:focus-visible {
+  border-color: var(--signal);
+}
+
+/* ---- main ------------------------------------------------------------ */
+
+.main {
+  flex: 1;
+  padding: calc(var(--unit) * 7) calc(var(--unit) * 5) calc(var(--unit) * 12);
+}
+
+.view {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--unit) * 10);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--unit) * 3);
+}
+
+.section.split {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.85fr) 1.15fr;
+  gap: calc(var(--unit) * 4);
+}
+
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 76ch;
+}
+
+.section-title {
+  font-size: var(--t-large);
+}
+
+.panel-title {
+  font-size: var(--t-mid);
+}
+
+.section-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-body);
+}
+
+.prose {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 74ch;
+}
+
+.inline-link {
+  color: var(--signal-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in oklab, var(--signal) 45%, transparent);
+}
+
+.inline-link:hover {
+  text-decoration-color: var(--signal);
+}
+
+.banner {
+  margin: 0;
+  padding: calc(var(--unit) * 2) calc(var(--unit) * 5);
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+
+.banner[data-kind="alert"] {
+  border-left: 2px solid var(--warn);
+  border-radius: var(--r-sm);
+  border-bottom: 1px solid var(--rule);
+}
+
+.colophon {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--unit) * 6);
+  flex-wrap: wrap;
+  padding: calc(var(--unit) * 4) calc(var(--unit) * 5);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-3);
+  font-size: var(--t-small);
+}
+
+.panel-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--unit) * 4);
+  flex-wrap: wrap;
+  padding: calc(var(--unit) * 2) calc(var(--unit) * 3);
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 1080px) {
+  .section.split {
+    grid-template-columns: 1fr;
+  }
+  .masthead {
+    height: auto;
+    flex-wrap: wrap;
+    padding: calc(var(--unit) * 2) calc(var(--unit) * 4);
+    gap: calc(var(--unit) * 3);
+    position: static;
+  }
+  .masthead-nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .statusstrip {
+    position: static;
+    height: auto;
+    flex-wrap: wrap;
+    padding: var(--unit) calc(var(--unit) * 4);
+    gap: calc(var(--unit) * 3);
+  }
+  .status-api {
+    flex-basis: 100%;
+  }
+  .main {
+    padding: calc(var(--unit) * 5) calc(var(--unit) * 4) calc(var(--unit) * 10);
+  }
+}
