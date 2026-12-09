@@ -11,3 +11,6 @@ coverage.xml
 htmlcov/
 lake/
 out/
+
+# Generated dashboard — rebuilt by `python -m signallake.serve.dashboard`
+dashboard/index.html
