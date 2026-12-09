@@ -1,0 +1,200 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Every figure in this console is read against another figure, so all of
+   them are tabular and lining. A column of numbers that shifts width as the
+   digits change is a column nobody can scan. */
+.num,
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* The serif is load-bearing: against a monospaced data grid it marks prose
+   as prose, so a sentence explaining a number never reads as another
+   number. It appears on section titles and nowhere else. */
+.title {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--rule-strong);
+}
+
+a:hover {
+  text-decoration-color: var(--signal);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--r-sm);
+}
+
+::selection {
+  background: var(--signal-dim);
+  color: var(--ink);
+}
+
+/* Scrollbars, because a dense console shows a lot of them and the platform
+   default is a bright slab against a dark ground. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border: 3px solid var(--plane);
+  border-radius: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- shared primitives ---------------------------------------------- */
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.rule {
+  height: 1px;
+  background: var(--rule);
+  border: 0;
+  margin: 0;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--unit) * 3);
+  padding: calc(var(--unit) * 2.5) calc(var(--unit) * 3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.panel-body {
+  padding: calc(var(--unit) * 3);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.tag[data-kind="alert"] {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 50%, transparent);
+}
+
+.tag[data-kind="good"] {
+  color: var(--good);
+  border-color: color-mix(in oklab, var(--good) 45%, transparent);
+}
+
+.tag[data-kind="bad"] {
+  color: var(--bad);
+  border-color: color-mix(in oklab, var(--bad) 50%, transparent);
+}
+
+.tag[data-kind="signal"] {
+  color: var(--signal-bright);
+  border-color: color-mix(in oklab, var(--signal) 55%, transparent);
+}
+
+/* Screen-reader-only, for the labels that keep a visual encoding from
+   being the only encoding. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

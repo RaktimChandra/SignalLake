@@ -1,0 +1,116 @@
+/*
+ * Design tokens.
+ *
+ * The register is "instrument", not "product page": a resolution console is
+ * read the way a mixing desk or a flight-data display is read — densely, by
+ * someone looking for one number. So the type is small, the rules are
+ * hairlines, the corners are nearly square, and every figure is tabular.
+ *
+ * The ground is a warm charcoal with an olive cast and the light mode is
+ * index-card stock rather than white. Both are deliberate: a neutral with a
+ * temperature reads as a made object, and pure #fff / #000 reads as a
+ * default nobody chose.
+ *
+ * Every data colour below was put through the dataviz palette validator
+ * against THESE surfaces, not the default white and near-black — contrast
+ * and lightness-band results are only meaningful against the surface a
+ * chart actually renders on. The ordinal ramp needed darker steps on paper
+ * than the reference instance uses, because the paper ground is darker than
+ * white and the lightest step stopped clearing 2:1.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Ground and structure */
+  --plane: #14140e;
+  --surface: #1a1a13;
+  --surface-2: #211f18;
+  --raised: #262419;
+  --rule: #33322a;
+  --rule-strong: #46443a;
+
+  /* Ink */
+  --ink: #e9e7dc;
+  --ink-2: #a8a79a;
+  --ink-3: #7e7d6e;
+
+  /* Signal. One accent, used for "look here" and nothing else. */
+  --signal: #c8841f;
+  --signal-bright: #d9a24a;
+  --signal-dim: #4a3718;
+
+  /* Verdicts. Always paired with a glyph and a word — never colour alone. */
+  --good: #4fb961;
+  --bad: #eb6263;
+  --warn: #d9a24a;
+
+  /* Ordinal ramp for the freshness bands: one hue, monotone lightness.
+     Validated dark against #14140e. */
+  --band-1: #cce3fd;
+  --band-2: #6aabf1;
+  --band-3: #2370cd;
+  --band-4: #1757ac;
+
+  /* Diverging pair for signed evidence. Validated against #14140e:
+     CVD ΔE 20.7, normal-vision ΔE 30.7, both clear of the floors. */
+  --pos: #338ced;
+  --neg: #eb6263;
+  --mid: #3a382e;
+
+  /* Type */
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono",
+          "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, system-ui,
+          sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter,
+           Georgia, serif;
+
+  --t-micro: 10.5px;
+  --t-small: 11.5px;
+  --t-body: 13px;
+  --t-mid: 15px;
+  --t-large: 20px;
+  --t-display: 30px;
+
+  /* Geometry. Nearly square: a resolution console is not a greetings card. */
+  --r-sm: 2px;
+  --r-md: 3px;
+  --unit: 4px;
+
+  --focus: 0 0 0 1px var(--plane), 0 0 0 3px var(--signal);
+}
+
+:root[data-theme="paper"] {
+  color-scheme: light;
+
+  --plane: #f2f0e6;
+  --surface: #fbfaf4;
+  --surface-2: #f6f4ea;
+  --raised: #eeebdd;
+  --rule: #dcd8c8;
+  --rule-strong: #c6c1ad;
+
+  --ink: #1c1b15;
+  --ink-2: #5e5c50;
+  --ink-3: #78766a;
+
+  --signal: #8a5604;
+  --signal-bright: #6d4303;
+  --signal-dim: #f0e3c8;
+
+  --good: #1f6b24;
+  --bad: #b3221f;
+  --warn: #8a5604;
+
+  /* Darker steps than the dark mode's, because the paper ground is darker
+     than white and the lightest reference step fell to 1.80:1. */
+  --band-1: #0e3d7e;
+  --band-2: #1b64be;
+  --band-3: #338ced;
+  --band-4: #6aabf1;
+
+  --pos: #1b64be;
+  --neg: #c8302f;
+  --mid: #d8d4c2;
+}
